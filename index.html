@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>THR Wheel</title>
+    <style>
+        :root {
+            --gold: #ffd700;
+            --emerald: #065f46;
+            --dark: #052e16;
+            --white: #ffffff;
+            --accent: #ef4444;
+            --glass: rgba(255, 255, 255, 0.1);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: var(--dark);
+            background: radial-gradient(circle at center, #064e3b 0%, #052e16 100%);
+            color: white;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Container View Utama */
+        .view { 
+            display: none; 
+            padding: 15px; 
+            width: 100%; 
+            max-width: 1100px; 
+            animation: fadeIn 0.3s ease; 
+        }
+        .view.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .layout-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+            align-items: start;
+        }
+
+        @media (min-width: 768px) {
+            .layout-grid {
+                grid-template-columns: 1.2fr 0.8fr;
+            }
+        }
+
+        .card {
+            background: var(--glass);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            border-radius: 24px;
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            height: 100%;
+        }
+
+        input, textarea, select {
+            width: 100%; padding: 12px; border-radius: 12px; border: none;
+            margin-top: 8px; background: rgba(255,255,255,0.9); font-size: 1rem;
+            color: #333;
+        }
+
+        .textarea-container {
+            position: relative;
+            margin-top: 8px;
+            background: #fff;
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+        }
+
+        .line-numbers {
+            padding: 12px 8px;
+            background: #f0f0f0;
+            color: #999;
+            font-family: monospace;
+            text-align: right;
+            font-size: 1rem;
+            line-height: 1.5;
+            user-select: none;
+            border-right: 2px solid var(--gold);
+            min-width: 35px;
+        }
+
+        #setup-penerima-list {
+            margin-top: 0;
+            border-radius: 0;
+            background: repeating-linear-layout(white, white 23px, #e5e5e5 24px);
+            background-attachment: local;
+            line-height: 1.5;
+            padding: 12px;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            resize: none;
+            border: none;
+            width: 100%;
+        }
+
+        .btn {
+            padding: 16px; border: none; border-radius: 14px; cursor: pointer;
+            font-weight: bold; width: 100%; transition: 0.2s; text-transform: uppercase;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .btn-small { padding: 8px; font-size: 0.7rem; border-radius: 8px; margin-top: 5px; }
+        .btn:active { transform: scale(0.95); }
+        .btn-gold { background: var(--gold); color: #000; margin-bottom: 10px; }
+        .btn-emerald { background: var(--emerald); color: white; }
+
+        .wheel-container {
+            position: relative; 
+            width: 80vw; 
+            height: 80vw;
+            max-width: 350px;
+            max-height: 350px;
+            margin: 20px auto;
+            flex-shrink: 0;
+        }
+
+        .pointer {
+            position: absolute; top: -15px; left: 50%; transform: translateX(-50%);
+            width: 0; height: 0; border-left: 15px solid transparent;
+            border-right: 15px solid transparent; border-top: 30px solid var(--accent);
+            z-index: 10; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+        }
+
+        canvas {
+            width: 100%; height: 100%; border-radius: 50%;
+            border: 8px solid var(--gold);
+            will-change: transform;
+            transition: transform 5s cubic-bezier(0.15, 0, 0.15, 1);
+        }
+
+        .balance { font-size: 28px; color: var(--gold); font-weight: 900; text-align: center; margin: 5px 0; }
+        
+        @media (max-width: 480px) {
+            .balance { font-size: 22px; }
+            h2 { font-size: 1.5rem; }
+            .btn { padding: 12px; font-size: 0.9rem; }
+        }
+
+        .history-item {
+            display: flex; justify-content: space-between; padding: 15px 12px;
+            border-bottom: 2px solid rgba(255,215,0,0.2); font-size: 0.85rem;
+        }
+
+        .reward-edit-row { 
+            display: grid; 
+            grid-template-columns: 1fr 1fr 40px 35px; 
+            gap: 6px; 
+            margin-bottom: 10px; 
+            align-items: center;
+            background: rgba(255,255,255,0.05);
+            padding: 5px;
+            border-radius: 10px;
+        }
+        
+        @media (max-width: 400px) {
+             .reward-edit-row { grid-template-columns: 1fr 1fr; }
+             .reward-edit-row input[type="color"], .reward-edit-row button { grid-column: span 1; width: 100%; }
+        }
+
+        .reward-edit-row input[type="text"] { padding: 8px; margin-top: 0; font-size: 0.8rem; }
+        .reward-edit-row input[type="color"] { 
+            padding: 0; 
+            height: 35px; 
+            border: none; 
+            border-radius: 6px; 
+            cursor: pointer;
+            background: none;
+        }
+        
+        .input-rp-group { position: relative; display: flex; align-items: center; margin-top: 0; }
+        .input-rp-group::before { content: "Rp"; position: absolute; left: 8px; color: #555; font-size: 0.75rem; font-weight: bold; z-index: 1; }
+        .input-rp-group input { padding-left: 28px !important; }
+
+        #history-body {
+            max-height: 400px;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+        #history-body::-webkit-scrollbar { width: 5px; }
+        #history-body::-webkit-scrollbar-thumb { background: var(--gold); border-radius: 10px; }
+
+        #toast-container {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            left: 10px;
+            z-index: 9999;
+            pointer-events: none;
+        }
+
+        @media (min-width: 600px) {
+            #toast-container { left: auto; width: 320px; }
+        }
+
+        .toast {
+            background: #fff;
+            color: #333;
+            padding: 16px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            margin-bottom: 10px;
+            border-left: 6px solid var(--gold);
+            font-weight: bold;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            transform: translateY(-20px);
+            opacity: 0;
+            transition: 0.4s;
+            pointer-events: auto;
+        }
+
+        .toast.show { transform: translateY(0); opacity: 1; }
+        .toast.error { border-left-color: var(--accent); }
+        .toast.success { border-left-color: var(--emerald); }
+        
+        .toast-content { display: flex; align-items: center; gap: 12px; }
+        .toast-actions { display: flex; gap: 8px; margin-top: 5px; }
+        .btn-confirm { padding: 6px 12px; border-radius: 6px; border: none; cursor: pointer; font-size: 0.8rem; font-weight: bold; }
+        
+        /* Volume Control Style */
+        .volume-control {
+            margin-top: 20px;
+            background: rgba(255,255,255,0.05);
+            padding: 15px;
+            border-radius: 15px;
+        }
+        .volume-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            margin-bottom: 5px;
+        }
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+            accent-color: var(--gold);
+            height: 6px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 5px;
+            appearance: none;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+<div id="toast-container"></div>
+
+<audio id="snd-click" src="https://assets.mixkit.co/active_storage/sfx/2568/2568-preview.mp3" preload="auto"></audio>
+<audio id="snd-spin" src="https://assets.mixkit.co/active_storage/sfx/1487/1487-preview.mp3" loop preload="auto"></audio>
+<audio id="snd-zonk" src="https://assets.mixkit.co/active_storage/sfx/2350/2350-preview.mp3" preload="auto"></audio>
+<audio id="snd-topup" src="https://assets.mixkit.co/active_storage/sfx/1997/1997-preview.mp3" preload="auto"></audio>
+<audio id="snd-win-small" src="https://assets.mixkit.co/active_storage/sfx/2019/2019-preview.mp3" preload="auto"></audio>
+<audio id="snd-win-med" src="https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3" preload="auto"></audio>
+<audio id="snd-jackpot" src="https://assets.mixkit.co/active_storage/sfx/2017/2017-preview.mp3" preload="auto"></audio>
+
+<div id="view-setup" class="view active">
+    <div class="layout-grid">
+        <div class="card">
+            <h2>🌙 Konfigurasi THR</h2>
+            <label>Nama Pemberi</label>
+            <input id="setup-pemberi" value="Donatur Baik">
+            
+            <label style="display: block; margin-top: 15px;">Daftar Penerima</label>
+            <div class="textarea-container">
+                <div id="line-numbers" class="line-numbers">1</div>
+                <textarea id="setup-penerima-list" rows="10" oninput="App.updateLineNumbers(this)" onscroll="App.syncScroll(this)">Budi&#10;Siti&#10;Ani</textarea>
+            </div>
+
+            <label style="display: block; margin-top: 15px;">Saldo Kas Awal</label>
+            <div class="input-rp-group">
+                <input id="setup-saldo" type="text" value="500.000" oninput="App.formatIDR(this)">
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>⚙️ Edit Item Roda</h3>
+            <div id="reward-editor-container"></div>
+            <button class="btn btn-emerald btn-small" onclick="App.addRewardRow()">+ Tambah Item</button>
+            <p style="font-size: 0.7rem; opacity: 0.7; margin-top: 10px;">* Label | Nilai | Warna | Hapus.</p>
+            
+            <div class="volume-control">
+                <div class="volume-header">
+                    <span>🔊 Volume Efek</span>
+                    <span class="vol-value-text">50%</span>
+                </div>
+                <input type="range" class="volume-slider-input" min="0" max="1" step="0.1" value="0.5" oninput="App.updateVolume(this.value)">
+            </div>
+
+            <br>
+            <button class="btn btn-gold" onclick="App.start()">Mulai Berbagi</button>
+        </div>
+    </div>
+</div>
+
+<div id="view-game" class="view">
+    <div class="layout-grid">
+        <div class="main-game">
+            <div class="card" style="text-align: center;">
+                <div style="opacity: 0.8; font-size: 0.8rem; letter-spacing: 1px;">SISA SALDO KAS</div>
+                <div id="display-balance" class="balance">Rp 0</div>
+
+                <div class="wheel-container">
+                    <div class="pointer"></div>
+                    <canvas id="wheel-canvas"></canvas>
+                </div>
+
+                <div style="text-align: left; margin-bottom: 15px;">
+                    <label>Giliran Putar:</label>
+                    <select id="game-select-user"></select>
+                </div>
+
+                <button id="btn-spin" class="btn btn-gold" onclick="App.spin()">🚀 PUTAR RODA</button>
+                
+                <div class="volume-control" style="background: rgba(0,0,0,0.2); margin-top: 15px;">
+                    <div class="volume-header">
+                        <span>🔊 Volume Suara</span>
+                        <span class="vol-value-text">50%</span>
+                    </div>
+                    <input type="range" class="volume-slider-input" min="0" max="1" step="0.1" value="0.5" oninput="App.updateVolume(this.value)">
+                </div>
+
+                <div style="display: flex; gap: 10px; margin-top: 15px;">
+                    <button class="btn btn-emerald" onclick="App.topup()">💰 TOPUP</button>
+                    <button class="btn" style="background:#444; color:#fff" onclick="App.resetAll()">🔄 RESET</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="side-history">
+            <div class="card">
+                <h3>📜 Riwayat Hadiah</h3>
+                <div id="history-body"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    "use strict";
+
+    const App = (() => {
+        const CONFIG = {
+            spinDuration: 5000,
+            storage: {
+                pemberi: "thr_pemberi",
+                penerima: "thr_penerima",
+                balance: "thr_balance",
+                history: "thr_history",
+                rotation: "thr_rot",
+                rewards: "thr_rewards_list",
+                volume: "thr_volume"
+            }
+        };
+
+        const defaultRewards = [
+            { text: "100.000", val: 100000, color: "#facc15" },
+            { text: "5.000", val: 5000, color: "#059669" },
+            { text: "ZONK", val: 0, color: "#1e293b" },
+            { text: "20.000", val: 20000, color: "#7c3aed" },
+            { text: "50.000", val: 50000, color: "#db2777" },
+            { text: "2.000", val: 2000, color: "#2563eb" },
+            { text: "10.000", val: 10000, color: "#d97706" },
+            { text: "ZONK", val: 0, color: "#1e293b" }
+        ];
+
+        let rewards = [];
+        let STATE = { balance: 0, history: [], penerimaList: [], activeUser: null, rotation: 0, spinning: false, volume: 0.5 };
+
+        const DOM = {
+            setupView: document.getElementById("view-setup"),
+            gameView: document.getElementById("view-game"),
+            displayBalance: document.getElementById("display-balance"),
+            selectUser: document.getElementById("game-select-user"),
+            historyBody: document.getElementById("history-body"),
+            spinBtn: document.getElementById("btn-spin"),
+            canvas: document.getElementById("wheel-canvas"),
+            rewardContainer: document.getElementById("reward-editor-container"),
+            lineNumbers: document.getElementById("line-numbers"),
+            toastContainer: document.getElementById("toast-container"),
+            volSliders: document.querySelectorAll(".volume-slider-input"),
+            volTexts: document.querySelectorAll(".vol-value-text"),
+            sounds: {
+                click: document.getElementById("snd-click"),
+                spin: document.getElementById("snd-spin"),
+                zonk: document.getElementById("snd-zonk"),
+                topup: document.getElementById("snd-topup"),
+                winSmall: document.getElementById("snd-win-small"),
+                winMed: document.getElementById("snd-win-med"),
+                jackpot: document.getElementById("snd-jackpot")
+            }
+        };
+
+        const ctx = DOM.canvas.getContext("2d", { alpha: false });
+
+        const save = (key, val) => localStorage.setItem(key, JSON.stringify(val));
+        const load = (key, def) => {
+            const v = localStorage.getItem(key);
+            try { return v ? JSON.parse(v) : def; } catch { return def; }
+        };
+
+        function updateVolume(val) {
+            STATE.volume = parseFloat(val);
+            const percent = Math.round(STATE.volume * 100) + "%";
+            
+            DOM.volTexts.forEach(t => t.textContent = percent);
+            DOM.volSliders.forEach(s => s.value = STATE.volume);
+            
+            Object.values(DOM.sounds).forEach(s => s.volume = STATE.volume);
+            save(CONFIG.storage.volume, STATE.volume);
+        }
+
+        function formatIDR(el) {
+            let val = el.value.replace(/\D/g, "");
+            el.value = val !== "" ? parseInt(val).toLocaleString("id-ID") : "";
+        }
+
+        function formatLabelInput(el) {
+            let cleanVal = el.value.replace(/\./g, "");
+            if (cleanVal !== "" && !isNaN(cleanVal)) el.value = parseInt(cleanVal).toLocaleString("id-ID");
+        }
+
+        function showToast(msg, type = 'info', isConfirm = false, onConfirm = null) {
+            const toast = document.createElement("div");
+            toast.className = `toast ${type}`;
+            const icon = type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️';
+            let content = `<div class="toast-content"><span>${icon}</span> <span>${msg}</span></div>`;
+            if (isConfirm) {
+                content += `<div class="toast-actions">
+                    <button class="btn-confirm" style="background:var(--accent); color:white;" id="toast-yes">Hapus</button>
+                    <button class="btn-confirm" style="background:#eee; color:#333;" id="toast-no">Batal</button>
+                </div>`;
+            }
+            toast.innerHTML = content;
+            DOM.toastContainer.appendChild(toast);
+            setTimeout(() => toast.classList.add("show"), 10);
+
+            if (isConfirm) {
+                toast.querySelector("#toast-yes").onclick = () => { if (onConfirm) onConfirm(); toast.remove(); };
+                toast.querySelector("#toast-no").onclick = () => { toast.remove(); };
+            } else {
+                setTimeout(() => { toast.classList.remove("show"); setTimeout(() => toast.remove(), 400); }, 3500);
+            }
+        }
+
+        const isNumeric = (str) => {
+            const clean = str.toString().replace(/\./g, '').trim();
+            return clean !== "" && !isNaN(clean);
+        };
+
+        function updateLineNumbers(el) {
+            const lines = el.value.split('\n').length;
+            let nums = "";
+            for (let i = 1; i <= lines; i++) nums += i + "<br>";
+            DOM.lineNumbers.innerHTML = nums;
+        }
+
+        function syncScroll(el) { DOM.lineNumbers.scrollTop = el.scrollTop; }
+
+        const playSnd = (key) => { 
+            const s = DOM.sounds[key];
+            if(!s) return;
+            s.volume = STATE.volume;
+            s.currentTime = 0; s.play().catch(() => {});
+        };
+        
+        const stopSnd = (key) => { if(DOM.sounds[key]) DOM.sounds[key].pause(); };
+
+        function renderRewardEditor() {
+            DOM.rewardContainer.innerHTML = "";
+            rewards.forEach((r, i) => {
+                const div = document.createElement("div");
+                div.className = "reward-edit-row";
+                div.innerHTML = `
+                    <input type="text" value="${r.text}" oninput="App.formatLabelInput(this); App.updateReward(${i}, 'text', this.value)" placeholder="Label">
+                    <div class="input-rp-group">
+                        <input type="text" value="${r.val.toLocaleString('id-ID')}" oninput="App.formatIDR(this); App.updateReward(${i}, 'val', this.value)" placeholder="Nilai">
+                    </div>
+                    <input type="color" value="${r.color}" oninput="App.updateReward(${i}, 'color', this.value)">
+                    <button class="btn btn-small" style="background:var(--accent); color:white; margin:0; padding:8px 0;" onclick="App.removeRewardRow(${i})">✕</button>
+                `;
+                DOM.rewardContainer.appendChild(div);
+            });
+        }
+
+        function updateReward(index, key, value) {
+            if (key === 'val') value = parseInt(value.replace(/\D/g, "")) || 0;
+            rewards[index][key] = value;
+            save(CONFIG.storage.rewards, rewards);
+            drawWheel(); 
+        }
+
+        function addRewardRow() {
+            playSnd('click');
+            const colors = ["#facc15", "#059669", "#7c3aed", "#db2777", "#2563eb", "#d97706", "#ef4444"];
+            rewards.push({ text: "Baru", val: 0, color: colors[rewards.length % colors.length] });
+            renderRewardEditor();
+            save(CONFIG.storage.rewards, rewards);
+            drawWheel();
+        }
+
+        function removeRewardRow(index) {
+            if (rewards.length <= 2) { showToast("Minimal harus ada 2 item!", "error"); return; }
+            rewards.splice(index, 1);
+            renderRewardEditor();
+            save(CONFIG.storage.rewards, rewards);
+            drawWheel();
+        }
+
+        function drawWheel() {
+            const size = 600;
+            DOM.canvas.width = size; DOM.canvas.height = size;
+            const arc = (2 * Math.PI) / rewards.length;
+            ctx.clearRect(0, 0, size, size);
+            rewards.forEach((r, i) => {
+                const angle = i * arc;
+                ctx.beginPath();
+                ctx.fillStyle = r.color;
+                ctx.moveTo(size/2, size/2);
+                ctx.arc(size/2, size/2, size/2, angle, angle + arc);
+                ctx.fill();
+                ctx.save();
+                ctx.translate(size/2, size/2);
+                ctx.rotate(angle + arc/2);
+                ctx.fillStyle = "white";
+                ctx.font = "bold 24px Arial";
+                ctx.textAlign = "right";
+                let label = isNumeric(r.text) ? "Rp " + r.text : r.text;
+                ctx.fillText(label, size/2 - 30, 10);
+                ctx.restore();
+            });
+        }
+
+        function updateUI() {
+            DOM.displayBalance.textContent = `Rp ${STATE.balance.toLocaleString("id-ID")}`;
+            DOM.spinBtn.disabled = STATE.balance <= 0;
+            DOM.spinBtn.style.opacity = STATE.balance <= 0 ? "0.5" : "1";
+            DOM.historyBody.innerHTML = STATE.history.map(h => `
+                <div class="history-item">
+                    <span><b>${h.name}</b> <br><small>${h.time}</small></span>
+                    <span style="color:var(--gold); font-weight:bold">${h.prize}</span>
+                </div>
+            `).join("");
+            save(CONFIG.storage.balance, STATE.balance);
+            save(CONFIG.storage.history, STATE.history);
+        }
+
+        function spin() {
+            if (STATE.spinning || STATE.balance <= 0) return;
+            playSnd('spin');
+            STATE.spinning = true;
+            const extraRotation = Math.floor(Math.random() * 360) + 2160;
+            STATE.rotation += extraRotation;
+            DOM.canvas.style.transform = `rotate(${STATE.rotation}deg)`;
+            setTimeout(() => {
+                stopSnd('spin');
+                const segmentAngle = 360 / rewards.length;
+                const actualDeg = STATE.rotation % 360;
+                const pointerPosOnWheel = ((360 - actualDeg % 360) + 270) % 360;
+                const index = Math.floor(pointerPosOnWheel / segmentAngle);
+                const reward = rewards[index];
+                let winVal = Math.min(reward.val, STATE.balance);
+                STATE.balance -= winVal;
+                STATE.history.unshift({
+                    time: new Date().toLocaleTimeString('id-ID'),
+                    name: DOM.selectUser.value,
+                    prize: winVal > 0 ? `Rp ${winVal.toLocaleString("id-ID")}` : reward.text
+                });
+                updateUI();
+                save(CONFIG.storage.rotation, STATE.rotation);
+                STATE.spinning = false;
+                if (winVal > 0) {
+                    playSnd(winVal >= 50000 ? 'jackpot' : 'winSmall');
+                    showToast(`Selamat! ${DOM.selectUser.value} dapat Rp ${winVal.toLocaleString("id-ID")}`, "success");
+                } else {
+                    playSnd('zonk');
+                    showToast("Yah, Zonk!", "info");
+                }
+            }, CONFIG.spinDuration);
+        }
+
+        function start() {
+            const list = document.getElementById("setup-penerima-list").value.split("\n").filter(x => x.trim());
+            if(!list.length) { showToast("Isi nama penerima!", "error"); return; }
+            save(CONFIG.storage.pemberi, document.getElementById("setup-pemberi").value);
+            save(CONFIG.storage.penerima, list);
+            save(CONFIG.storage.balance, parseInt(document.getElementById("setup-saldo").value.replace(/\D/g, "")) || 0);
+            save(CONFIG.storage.history, []);
+            save(CONFIG.storage.rewards, rewards);
+            loadGame();
+        }
+
+        function loadGame() {
+            rewards = load(CONFIG.storage.rewards, defaultRewards);
+            STATE.volume = load(CONFIG.storage.volume, 0.5);
+            updateVolume(STATE.volume);
+            
+            renderRewardEditor();
+            const pemberi = load(CONFIG.storage.pemberi, null);
+            if (!pemberi) { updateLineNumbers(document.getElementById("setup-penerima-list")); drawWheel(); return; }
+            STATE.balance = load(CONFIG.storage.balance, 0);
+            STATE.history = load(CONFIG.storage.history, []);
+            STATE.penerimaList = load(CONFIG.storage.penerima, []);
+            DOM.selectUser.innerHTML = STATE.penerimaList.map((n, i) => `<option value="${n}">${i + 1}. ${n}</option>`).join("");
+            drawWheel();
+            updateUI();
+            DOM.setupView.classList.remove("active");
+            DOM.gameView.classList.add("active");
+        }
+
+        return {
+            start, spin, updateReward, addRewardRow, removeRewardRow, updateLineNumbers, syncScroll, formatIDR, formatLabelInput, updateVolume,
+            topup: () => { 
+                const input = window.prompt("Masukkan jumlah Top Up (Rp):", "50000");
+                if (input !== null) {
+                    const amount = parseInt(input.replace(/\D/g, "")) || 0;
+                    if (amount > 0) {
+                        playSnd('topup'); 
+                        STATE.balance += amount; 
+                        updateUI(); 
+                        showToast(`Berhasil Top Up Rp ${amount.toLocaleString("id-ID")}`, "success");
+                    }
+                }
+            },
+            resetAll: () => { 
+                showToast("Reset semua data?", "error", true, () => {
+                    localStorage.clear(); location.reload();
+                });
+            },
+            init: () => loadGame()
+        };
+    })();
+
+    App.init();
+</script>
+</body>
+</html>
